@@ -1,0 +1,29 @@
+
+# Flutter generated files
+**/.dart_tool/
+**/build/
+**/.gradle/
+**/.kotlin/
+**/.idea/
+**/.vscode/
+**/*.iml
+**/.flutter-plugins-dependencies
+**/lib.zip
+**/Pods/
+**/.symlinks/
+**/ephemeral/
+
+# Generated local configuration
+**/flutter_export_environment.sh
+**/Generated.xcconfig
+**/local.properties
+
+# Credentials and private files
+**/key.properties
+**/*.jks
+**/*.keystore
+**/.env
+**/.env.*
+**/google-services.json
+**/*service-account*.json
+**/*firebase-adminsdk*.json
