@@ -1,5 +1,4 @@
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BirdCallDetectionScreen extends StatefulWidget {
   const BirdCallDetectionScreen({super.key});
@@ -9,8 +8,7 @@ class BirdCallDetectionScreen extends StatefulWidget {
       _BirdCallDetectionScreenState();
 }
 
-class _BirdCallDetectionScreenState
-    extends State<BirdCallDetectionScreen> {
+class _BirdCallDetectionScreenState extends State<BirdCallDetectionScreen> {
   static const int _recordingDurationSeconds = 180;
 
   static const List<_DetectionSegment> _demoSegments = [
@@ -49,8 +47,8 @@ class _BirdCallDetectionScreenState
         SnackBar(
           content: Text(
             'Selected simulated segment: '
-                '${_formatTime(segment.start)}–'
-                '${_formatTime(segment.end)}',
+            '${_formatTime(segment.start)}–'
+            '${_formatTime(segment.end)}',
           ),
         ),
       );
@@ -61,9 +59,7 @@ class _BirdCallDetectionScreenState
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Bird-Call Review'),
-      ),
+      appBar: AppBar(title: const Text('Bird-Call Review')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -77,20 +73,15 @@ class _BirdCallDetectionScreenState
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    Icons.science_outlined,
-                    color: Colors.deepOrange,
-                  ),
+                  Icon(Icons.science_outlined, color: Colors.deepOrange),
                   SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       'PROTOTYPE / SIMULATED RESULTS\n'
-                          'This screen demonstrates the review workflow. '
-                          'No audio has been analyzed and these timestamps '
-                          'are examples, not real bird-call detections.',
-                      style: TextStyle(
-                        color: Colors.black87,
-                      ),
+                      'This screen demonstrates the review workflow. '
+                      'No audio has been analyzed and these timestamps '
+                      'are examples, not real bird-call detections.',
+                      style: TextStyle(color: Colors.black87),
                     ),
                   ),
                 ],
@@ -100,17 +91,14 @@ class _BirdCallDetectionScreenState
 
           const SizedBox(height: 16),
 
-          Text(
-            'Recording review',
-            style: theme.textTheme.titleLarge,
-          ),
+          Text('Recording review', style: theme.textTheme.titleLarge),
 
           const SizedBox(height: 8),
 
           const Text(
             'Instead of listening to an entire recording, '
-                'researchers could review the sections flagged '
-                'as possible bird calls.',
+            'researchers could review the sections flagged '
+            'as possible bird calls.',
           ),
 
           const SizedBox(height: 18),
@@ -131,9 +119,7 @@ class _BirdCallDetectionScreenState
                       Expanded(
                         child: Text(
                           'REC00184.WAV',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ),
                     ],
@@ -141,17 +127,13 @@ class _BirdCallDetectionScreenState
 
                   const SizedBox(height: 8),
 
-                  const Text(
-                    'Example recording • 03:00 duration',
-                  ),
+                  const Text('Example recording • 03:00 duration'),
 
                   const SizedBox(height: 16),
 
                   FilledButton.icon(
                     onPressed: _demoLoaded ? null : _loadDemo,
-                    icon: const Icon(
-                      Icons.playlist_add_check,
-                    ),
+                    icon: const Icon(Icons.playlist_add_check),
                     label: Text(
                       _demoLoaded
                           ? 'Demo results loaded'
@@ -177,12 +159,7 @@ class _BirdCallDetectionScreenState
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
-                const Text(
-                  '03:00',
-                  style: TextStyle(
-                    color: Colors.grey,
-                  ),
-                ),
+                const Text('03:00', style: TextStyle(color: Colors.grey)),
               ],
             ),
 
@@ -217,44 +194,32 @@ class _BirdCallDetectionScreenState
 
             const Text(
               '3 simulated segments • '
-                  'Tap to select a review window',
+              'Tap to select a review window',
             ),
 
             const SizedBox(height: 12),
 
-            ...List.generate(
-              _demoSegments.length,
-                  (index) {
-                final segment = _demoSegments[index];
+            ...List.generate(_demoSegments.length, (index) {
+              final segment = _demoSegments[index];
 
-                final selected =
-                    _selectedSegmentIndex == index;
+              final selected = _selectedSegmentIndex == index;
 
-                return Card(
-                  color: selected
-                      ? theme.colorScheme.primaryContainer
-                      : null,
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      child: Text('${index + 1}'),
-                    ),
-                    title: Text(
-                      '${_formatTime(segment.start)} – '
-                          '${_formatTime(segment.end)}',
-                    ),
-                    subtitle: const Text(
-                      'Possible call • Demo timestamp',
-                    ),
-                    trailing: Icon(
-                      selected
-                          ? Icons.check_circle
-                          : Icons.chevron_right,
-                    ),
-                    onTap: () => _selectSegment(index),
+              return Card(
+                color: selected ? theme.colorScheme.primaryContainer : null,
+                child: ListTile(
+                  leading: CircleAvatar(child: Text('${index + 1}')),
+                  title: Text(
+                    '${_formatTime(segment.start)} – '
+                    '${_formatTime(segment.end)}',
                   ),
-                );
-              },
-            ),
+                  subtitle: const Text('Possible call • Demo timestamp'),
+                  trailing: Icon(
+                    selected ? Icons.check_circle : Icons.chevron_right,
+                  ),
+                  onTap: () => _selectSegment(index),
+                ),
+              );
+            }),
 
             // -------------------------------------------------
             // Selected review window
@@ -266,8 +231,7 @@ class _BirdCallDetectionScreenState
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
-                    crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Selected review window',
@@ -277,16 +241,8 @@ class _BirdCallDetectionScreenState
                       const SizedBox(height: 8),
 
                       Text(
-                        '${_formatTime(
-                          _demoSegments[
-                          _selectedSegmentIndex!]
-                              .start,
-                        )} – '
-                            '${_formatTime(
-                          _demoSegments[
-                          _selectedSegmentIndex!]
-                              .end,
-                        )}',
+                        '${_formatTime(_demoSegments[_selectedSegmentIndex!].start)} – '
+                        '${_formatTime(_demoSegments[_selectedSegmentIndex!].end)}',
                         style: theme.textTheme.headlineSmall,
                       ),
 
@@ -294,7 +250,7 @@ class _BirdCallDetectionScreenState
 
                       const Text(
                         'A future audio player will jump to '
-                            'this section of an imported WAV file.',
+                        'this section of an imported WAV file.',
                       ),
 
                       const SizedBox(height: 12),
@@ -303,12 +259,8 @@ class _BirdCallDetectionScreenState
                       // OutlinedButton.icon.
                       OutlinedButton.icon(
                         onPressed: null,
-                        icon: const Icon(
-                          Icons.play_arrow,
-                        ),
-                        label: const Text(
-                          'Audio playback (not connected yet)',
-                        ),
+                        icon: const Icon(Icons.play_arrow),
+                        label: const Text('Audio playback (not connected yet)'),
                       ),
                     ],
                   ),
@@ -320,12 +272,10 @@ class _BirdCallDetectionScreenState
 
             const Text(
               'Note: A flagged segment is not proof '
-                  'of a bird call. Real detection will '
-                  'require audio input, signal analysis '
-                  'and validation.',
-              style: TextStyle(
-                color: Colors.grey,
-              ),
+              'of a bird call. Real detection will '
+              'require audio input, signal analysis '
+              'and validation.',
+              style: TextStyle(color: Colors.grey),
             ),
           ],
         ],
@@ -338,10 +288,7 @@ class _BirdCallDetectionScreenState
 // Data model for a highlighted timeline segment
 // -------------------------------------------------
 class _DetectionSegment {
-  const _DetectionSegment({
-    required this.start,
-    required this.end,
-  });
+  const _DetectionSegment({required this.start, required this.end});
 
   final int start;
   final int end;
@@ -363,9 +310,7 @@ class _DetectionTimeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inactiveColor = Theme.of(context)
-        .colorScheme
-        .surfaceContainerHighest;
+    final inactiveColor = Theme.of(context).colorScheme.surfaceContainerHighest;
 
     return SizedBox(
       height: 44,
@@ -384,39 +329,29 @@ class _DetectionTimeline extends StatelessWidget {
                 ),
               ),
 
-              ...List.generate(
-                segments.length,
-                    (index) {
-                  final segment = segments[index];
+              ...List.generate(segments.length, (index) {
+                final segment = segments[index];
 
-                  final left = width *
-                      segment.start /
-                      recordingDuration;
+                final left = width * segment.start / recordingDuration;
 
-                  final segmentWidth = width *
-                      (segment.end - segment.start) /
-                      recordingDuration;
+                final segmentWidth =
+                    width * (segment.end - segment.start) / recordingDuration;
 
-                  final selected =
-                      selectedSegmentIndex == index;
+                final selected = selectedSegmentIndex == index;
 
-                  return Positioned(
-                    left: left,
-                    width: segmentWidth,
-                    top: selected ? 0 : 7,
-                    bottom: selected ? 0 : 7,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? Colors.deepOrange
-                            : Colors.green,
-                        borderRadius:
-                        BorderRadius.circular(4),
-                      ),
+                return Positioned(
+                  left: left,
+                  width: segmentWidth,
+                  top: selected ? 0 : 7,
+                  bottom: selected ? 0 : 7,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: selected ? Colors.deepOrange : Colors.green,
+                      borderRadius: BorderRadius.circular(4),
                     ),
-                  );
-                },
-              ),
+                  ),
+                );
+              }),
             ],
           );
         },

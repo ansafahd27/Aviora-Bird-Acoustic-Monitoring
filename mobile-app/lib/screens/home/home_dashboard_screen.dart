@@ -1,506 +1,512 @@
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-
-import '../../models/connection_source.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../models/activity_event.dart';
+import '../../providers/base_station_provider.dart';
 import '../../providers/device_provider.dart';
-import '../../widgets/status_card.dart';
-import '../bird_call_detection/bird_call_detection.dart';
-import '../ble_config/ble_config_screen.dart';
-import '../ble_scan/ble_scan_screen.dart';
-import '../device_details/device_details_screen.dart';
-import '../remote_control/remote_control_screen.dart';
+import '../ble_add_aru/ble_add_aru_screen.dart';
+import '../duty_cycle/duty_cycle_screen.dart';
+import '../recordings/recordings_screen.dart';
+import '../devices/devices_screen.dart';
 
 class HomeDashboardScreen extends StatefulWidget {
-  const HomeDashboardScreen({super.key});
+  const HomeDashboardScreen({super.key, this.onNavigateToTab});
+
+  final ValueChanged<int>? onNavigateToTab;
 
   @override
-  State<HomeDashboardScreen> createState() =>
-      _HomeDashboardScreenState();
+  State<HomeDashboardScreen> createState() => _HomeDashboardScreenState();
 }
 
 class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
-  int _selectedNavIndex = 0;
-
   @override
   void initState() {
     super.initState();
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        context.read<DeviceProvider>().initialize();
+        context.read<DeviceProvider>().refreshDevices();
+        context.read<BaseStationProvider>().loadBaseStations();
       }
     });
   }
 
   Future<void> _refresh() async {
-    final provider = context.read<DeviceProvider>();
-
-    await provider.refreshDevices();
-    await provider.refreshSelectedStatus();
-  }
-
-  void _openBirdCallReview() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => const BirdCallDetectionScreen(),
-      ),
-    );
-  }
-
-  Future<void> _onNavTap(int index) async {
-    final provider = context.read<DeviceProvider>();
-    final device = provider.selectedDevice;
-
-    if (index == 0) {
-      setState(() => _selectedNavIndex = 0);
-      return;
-    }
-
-    setState(() => _selectedNavIndex = index);
-
-    Widget? targetScreen;
-
-    switch (index) {
-      case 1:
-        targetScreen = const BleScanScreen();
-        break;
-
-      case 2:
-        if (device == null) {
-          _showMessage('Please connect or select a device first.');
-        } else {
-          targetScreen = DeviceDetailsScreen(deviceId: device.id);
-        }
-        break;
-
-      case 3:
-        if (device == null || !device.isBleConnected) {
-          _showMessage('Please connect a BLE device first.');
-        } else {
-          targetScreen = const RemoteControlScreen();
-        }
-        break;
-
-      case 4:
-        if (provider.bleConnectedDevice == null) {
-          _showMessage('Please connect via BLE first.');
-        } else {
-          targetScreen = const BleConfigScreen();
-        }
-        break;
-    }
-
-    if (targetScreen != null && mounted) {
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => targetScreen!,
-        ),
-      );
-    }
-
+    await context.read<DeviceProvider>().refreshDevices();
     if (mounted) {
-      setState(() => _selectedNavIndex = 0);
+      await context.read<BaseStationProvider>().loadBaseStations();
     }
-  }
-
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final devProvider = context.watch<DeviceProvider>();
+    final bsProvider = context.watch<BaseStationProvider>();
+
+    final devices = devProvider.devices;
+    final baseStations = bsProvider.baseStations;
+
+    final totalBaseStations = baseStations.length;
+    final totalArus = devices.length;
+    final onlineArus = devices.where((d) => d.isOnline).length;
+    final offlineArus = totalArus - onlineArus;
+
+    final recentActivities = <ActivityEvent>[];
+
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Bird Acoustic Monitoring'),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: AppColors.primarySoft,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: const Icon(
+                Icons.nature_people,
+                color: AppColors.primary,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            const Text(
+              'Aviora Monitoring',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
-            onPressed: _refresh,
             icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh',
+            tooltip: 'Refresh Telemetry',
+            onPressed: _refresh,
           ),
         ],
       ),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          children: [
+            // A. Overview Metric Cards Grid
+            _buildOverviewGrid(
+              totalBaseStations: totalBaseStations,
+              totalArus: totalArus,
+              onlineArus: onlineArus,
+              offlineArus: offlineArus,
+            ),
+            const SizedBox(height: AppSpacing.lg),
 
-      body: Consumer<DeviceProvider>(
-        builder: (context, provider, _) {
-          if (provider.isLoading && provider.devices.isEmpty) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
-          }
+            // C. Quick Actions
+            _buildQuickActions(),
+            const SizedBox(height: AppSpacing.lg),
 
-          final device = provider.selectedDevice;
-          final status = device?.status;
+            // B. Device Activity (Recently Active ARUs)
+            _buildDeviceActivitySection(devices),
+            const SizedBox(height: AppSpacing.lg),
 
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (provider.errorMessage != null)
-                  Card(
-                    color: Colors.red.shade50,
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(provider.errorMessage!),
-                    ),
+            // D. Recent Activity Feed
+            _buildRecentActivitySection(recentActivities),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // --- A. Overview Cards Grid ---
+  Widget _buildOverviewGrid({
+    required int totalBaseStations,
+    required int totalArus,
+    required int onlineArus,
+    required int offlineArus,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'System Overview',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          children: [
+            Expanded(
+              child: _buildMetricCard(
+                title: 'Base Stations',
+                value: '$totalBaseStations',
+                subtitle: 'Gateways active',
+                icon: Icons.cell_tower,
+                accentColor: AppColors.accent,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: _buildMetricCard(
+                title: 'Total ARUs',
+                value: '$totalArus',
+                subtitle: 'Deployed nodes',
+                icon: Icons.sensors,
+                accentColor: AppColors.primary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          children: [
+            Expanded(
+              child: _buildMetricCard(
+                title: 'Online ARUs',
+                value: '$onlineArus',
+                subtitle: 'Telemetry active',
+                icon: Icons.check_circle_outline,
+                accentColor: AppColors.success,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: _buildMetricCard(
+                title: 'Offline ARUs',
+                value: '$offlineArus',
+                subtitle: 'Requires inspection',
+                icon: Icons.error_outline,
+                accentColor: AppColors.danger,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMetricCard({
+    required String title,
+    required String value,
+    required String subtitle,
+    required IconData icon,
+    required Color accentColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              CircleAvatar(
+                radius: 14,
+                backgroundColor: accentColor.withValues(alpha: 0.12),
+                child: Icon(icon, size: 16, color: accentColor),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- C. Quick Actions ---
+  Widget _buildQuickActions() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Quick Actions',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          children: [
+            Expanded(
+              child: _buildQuickActionButton(
+                label: 'Add ARU',
+                icon: Icons.add_circle_outline,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const BleAddAruScreen()),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: _buildQuickActionButton(
+                label: 'Base Station',
+                icon: Icons.cell_tower,
+                onTap: () {
+                  if (widget.onNavigateToTab != null) {
+                    widget.onNavigateToTab!(1); // Go to Devices
+                  }
+                },
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: _buildQuickActionButton(
+                label: 'Recordings',
+                icon: Icons.folder_open,
+                onTap: () {
+                  if (widget.onNavigateToTab != null) {
+                    widget.onNavigateToTab!(2); // Go to Recordings
+                  } else {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const RecordingsScreen(),
+                      ),
+                    );
+                  }
+                },
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: _buildQuickActionButton(
+                label: 'Schedules',
+                icon: Icons.schedule,
+                onTap: () {
+                  final dev =
+                      context.read<DeviceProvider>().selectedDevice ??
+                      (context.read<DeviceProvider>().devices.isNotEmpty
+                          ? context.read<DeviceProvider>().devices.first
+                          : null);
+                  if (dev != null) {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => DutyCycleScreen(aruId: dev.id),
+                      ),
+                    );
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQuickActionButton({
+    required String label,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, color: AppColors.primary, size: 22),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // --- B. Device Activity ---
+  Widget _buildDeviceActivitySection(List dynamicDevices) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Active Monitoring Nodes',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                if (widget.onNavigateToTab != null) {
+                  widget.onNavigateToTab!(1);
+                }
+              },
+              child: const Text('View All'),
+            ),
+          ],
+        ),
+        ...dynamicDevices.take(3).map((dev) {
+          final isOnline = dev.isOnline;
+          return Container(
+            margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: isOnline
+                    ? AppColors.successSoft
+                    : AppColors.surfaceAlt,
+                child: Icon(
+                  Icons.sensors,
+                  color: isOnline ? AppColors.success : AppColors.textMuted,
+                  size: 20,
+                ),
+              ),
+              title: Text(
+                dev.name,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                ),
+              ),
+              subtitle: Text(
+                '${dev.id} · Gateway: ${dev.baseStationName ?? (dev.baseStationId != null ? "Base ${dev.baseStationId}" : "Unassigned")} · ${dev.status.lastHeartbeat != null || dev.status.lastSync != null ? Formatters.relative(dev.status.lastHeartbeat ?? dev.status.lastSync) : "Never connected"}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              trailing: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: isOnline
+                      ? AppColors.successSoft
+                      : AppColors.dangerSoft,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  isOnline ? 'ONLINE' : 'OFFLINE',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: isOnline ? AppColors.success : AppColors.danger,
                   ),
+                ),
+              ),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => AruDetailTabsScreen(device: dev),
+                  ),
+                );
+              },
+            ),
+          );
+        }),
+      ],
+    );
+  }
 
-                _DeviceSelector(provider: provider),
-
-                const SizedBox(height: 16),
-
-                if (device == null || status == null)
-                  const _EmptyState()
-                else ...[
-                  Row(
+  // --- D. Recent Activity ---
+  Widget _buildRecentActivitySection(List<ActivityEvent> events) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Recent Activity & Events',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        ...events.take(4).map((event) {
+          return Container(
+            margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const CircleAvatar(
+                  radius: 14,
+                  backgroundColor: AppColors.primarySoft,
+                  child: Icon(
+                    Icons.notifications_none,
+                    size: 16,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        status.isOnline
-                            ? 'Status: Online'
-                            : 'Status: Offline',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: status.isOnline
-                              ? Colors.green.shade800
-                              : Colors.red,
+                        event.message,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-
-                      const Spacer(),
-
-                      ConnectionBadge(
-                        label: device.connectionSource.label,
-                        isActive:
-                        device.connectionSource !=
-                            ConnectionSource.none,
+                      const SizedBox(height: 2),
+                      Text(
+                        '${event.deviceName ?? event.deviceId} · ${Formatters.relative(event.timestamp)}',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: AppColors.textMuted,
+                        ),
                       ),
                     ],
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  GridView.count(
-                    crossAxisCount: 2,
-                    shrinkWrap: true,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                    physics:
-                    const NeverScrollableScrollPhysics(),
-                    children: [
-                      StatusCard(
-                        title: 'Battery',
-                        value: '${status.batteryPercent}%',
-                        icon: Icons.battery_charging_full,
-                      ),
-
-                      StatusCard(
-                        title: 'Storage',
-                        value: '${status.storagePercent}%',
-                        icon: Icons.sd_storage,
-                      ),
-
-                      StatusCard(
-                        title: 'GPS',
-                        value: status.gpsActive
-                            ? 'Active'
-                            : 'Inactive',
-                        icon: Icons.gps_fixed,
-                        color: status.gpsActive
-                            ? Colors.green
-                            : Colors.orange,
-                      ),
-
-                      StatusCard(
-                        title: 'Recording',
-                        value: status.isRecording
-                            ? 'ON'
-                            : 'OFF',
-                        icon: Icons.mic,
-                        color: status.isRecording
-                            ? Colors.red
-                            : Colors.grey,
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  Text(
-                    'Last Sync: '
-                        '${formatTimestamp(status.lastSync)}',
-                  ),
-
-                  Text(
-                    'Last Heartbeat: '
-                        '${formatTimestamp(status.lastHeartbeat)}',
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  FilledButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => DeviceDetailsScreen(
-                            deviceId: device.id,
-                          ),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.info_outline),
-                    label: const Text('View Device Details'),
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  OutlinedButton.icon(
-                    onPressed: device.isBleConnected
-                        ? () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                          const RemoteControlScreen(),
-                        ),
-                      );
-                    }
-                        : null,
-                    icon: const Icon(Icons.settings_remote),
-                    label: const Text('Remote Control Panel'),
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const BleScanScreen(),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.bluetooth),
-                    label: Text(
-                      provider.bleConnectedDevice == null
-                          ? 'Connect via BLE'
-                          : 'BLE Configuration',
-                    ),
-                  ),
-
-                  if (provider.bleConnectedDevice != null) ...[
-                    const SizedBox(height: 8),
-
-                    TextButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                            const BleConfigScreen(),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.tune),
-                      label: const Text(
-                        'Open Local BLE Settings',
-                      ),
-                    ),
-                  ],
-                ],
-
-                // NEW: Bird-call review is accessible even
-                // when no ARU is connected.
-                const SizedBox(height: 20),
-
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment:
-                      CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.graphic_eq,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .primary,
-                            ),
-
-                            const SizedBox(width: 10),
-
-                            Expanded(
-                              child: Text(
-                                'Bird-Call Review',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleMedium,
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 8),
-
-                        const Text(
-                          'Explore a prototype that highlights '
-                              'possible bird-call sections in a '
-                              'sample recording.',
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            onPressed: _openBirdCallReview,
-                            icon: const Icon(
-                              Icons.multitrack_audio,
-                            ),
-                            label: const Text(
-                              'Open Bird-Call Review',
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 8),
-
-                        const Text(
-                          'Demo uses simulated timestamps; '
-                              'real audio detection is not connected.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey,
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
                 ),
               ],
             ),
           );
-        },
-      ),
-
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _selectedNavIndex,
-        type: BottomNavigationBarType.fixed,
-        onTap: _onNavTap,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            activeIcon: Icon(Icons.home),
-            label: 'Home',
-          ),
-
-          BottomNavigationBarItem(
-            icon: Icon(Icons.bluetooth_searching),
-            activeIcon: Icon(Icons.bluetooth_searching),
-            label: 'BLE Scan',
-          ),
-
-          BottomNavigationBarItem(
-            icon: Icon(Icons.info_outline),
-            activeIcon: Icon(Icons.info),
-            label: 'Details',
-          ),
-
-          BottomNavigationBarItem(
-            icon: Icon(Icons.settings_remote_outlined),
-            activeIcon: Icon(Icons.settings_remote),
-            label: 'Remote',
-          ),
-
-          BottomNavigationBarItem(
-            icon: Icon(Icons.tune_outlined),
-            activeIcon: Icon(Icons.tune),
-            label: 'BLE Config',
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DeviceSelector extends StatelessWidget {
-  const _DeviceSelector({
-    required this.provider,
-  });
-
-  final DeviceProvider provider;
-
-  @override
-  Widget build(BuildContext context) {
-    if (provider.devices.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return DropdownButtonFormField<String>(
-      initialValue: provider.selectedDevice?.id,
-      decoration: const InputDecoration(
-        labelText: 'Device',
-      ),
-      items: provider.devices
-          .map(
-            (device) => DropdownMenuItem(
-          value: device.id,
-          child: Text(device.name),
-        ),
-      )
-          .toList(),
-      onChanged: (value) {
-        if (value != null) {
-          provider.selectDevice(value);
-        }
-      },
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          children: [
-            Icon(
-              Icons.sensors,
-              size: 48,
-              color: Colors.green.shade700,
-            ),
-
-            const SizedBox(height: 12),
-
-            const Text(
-              'No devices connected yet',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            const Text(
-              'Use Bluetooth to connect to a nearby ARU, '
-                  'or wait for cloud devices once the backend '
-                  'is linked.',
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
+        }),
+      ],
     );
   }
 }

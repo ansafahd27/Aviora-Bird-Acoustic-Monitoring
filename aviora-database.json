@@ -1,0 +1,12 @@
+{
+  "aviora": {
+    "organizations": {},
+    "deviceRegistry": {
+      "bases": {},
+      "arus": {}
+    },
+    "platform": {
+      "organizations": {}
+    }
+  }
+}

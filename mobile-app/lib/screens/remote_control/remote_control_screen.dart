@@ -1,5 +1,4 @@
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config/app_config.dart';
@@ -9,12 +8,10 @@ class RemoteControlScreen extends StatefulWidget {
   const RemoteControlScreen({super.key});
 
   @override
-  State<RemoteControlScreen> createState() =>
-      _RemoteControlScreenState();
+  State<RemoteControlScreen> createState() => _RemoteControlScreenState();
 }
 
-class _RemoteControlScreenState
-    extends State<RemoteControlScreen> {
+class _RemoteControlScreenState extends State<RemoteControlScreen> {
   bool _busy = false;
 
   void _showMessage(String message) {
@@ -22,9 +19,7 @@ class _RemoteControlScreenState
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _confirm({
@@ -39,13 +34,11 @@ class _RemoteControlScreenState
         content: Text(message),
         actions: [
           TextButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Confirm'),
           ),
         ],
@@ -75,9 +68,7 @@ class _RemoteControlScreenState
         );
       }
     } catch (error) {
-      _showMessage(
-        '$title failed: $error',
-      );
+      _showMessage('$title failed: $error');
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -91,16 +82,12 @@ class _RemoteControlScreenState
 
     final device = provider.selectedDevice;
 
-    final isConnected =
-        device?.isBleConnected == true;
+    final isConnected = device?.isBleConnected == true;
 
-    final isRecording =
-        device?.status.isRecording ?? false;
+    final isRecording = device?.status.isRecording ?? false;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Remote Control'),
-      ),
+      appBar: AppBar(title: const Text('Remote Control')),
 
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -114,33 +101,29 @@ class _RemoteControlScreenState
             child: SwitchListTile(
               title: const Text('Recording'),
               subtitle: Text(
-                isRecording
-                    ? 'Device is recording'
-                    : 'Recording paused',
+                isRecording ? 'Device is recording' : 'Recording paused',
               ),
               value: isRecording,
               onChanged: isConnected && !_busy
                   ? (value) async {
-                setState(() => _busy = true);
+                      setState(() => _busy = true);
 
-                try {
-                  await provider.setRecording(value);
+                      try {
+                        await provider.setRecording(value);
 
-                  _showMessage(
-                    AppConfig.useMockBle
-                        ? 'Mock recording ${value ? "started" : "stopped"}.'
-                        : 'Recording command completed.',
-                  );
-                } catch (error) {
-                  _showMessage(
-                    'Recording command failed: $error',
-                  );
-                } finally {
-                  if (mounted) {
-                    setState(() => _busy = false);
-                  }
-                }
-              }
+                        _showMessage(
+                          AppConfig.useMockBle
+                              ? 'Mock recording ${value ? "started" : "stopped"}.'
+                              : 'Recording command completed.',
+                        );
+                      } catch (error) {
+                        _showMessage('Recording command failed: $error');
+                      } finally {
+                        if (mounted) {
+                          setState(() => _busy = false);
+                        }
+                      }
+                    }
                   : null,
             ),
           ),
@@ -153,26 +136,23 @@ class _RemoteControlScreenState
             subtitle: 'Refresh device status and sync information',
             onTap: isConnected && !_busy
                 ? () => _confirm(
-              title: 'Sync',
-              message:
-              'Trigger a sync on ${device!.name}?',
-              onConfirm: provider.syncDevice,
-            )
+                    title: 'Sync',
+                    message: 'Trigger a sync on ${device!.name}?',
+                    onConfirm: provider.syncDevice,
+                  )
                 : null,
           ),
 
           _ControlTile(
             icon: Icons.restart_alt,
             title: 'Reboot Device',
-            subtitle:
-            'Restart the ARU and disconnect the current BLE session',
+            subtitle: 'Restart the ARU and disconnect the current BLE session',
             onTap: isConnected && !_busy
                 ? () => _confirm(
-              title: 'Reboot',
-              message:
-              'Reboot ${device!.name}?',
-              onConfirm: provider.rebootDevice,
-            )
+                    title: 'Reboot',
+                    message: 'Reboot ${device!.name}?',
+                    onConfirm: provider.rebootDevice,
+                  )
                 : null,
           ),
 
@@ -184,7 +164,7 @@ class _RemoteControlScreenState
                 padding: EdgeInsets.all(16),
                 child: Text(
                   'No BLE device connected. '
-                      'Open BLE Scan to connect to an ARU.',
+                  'Open BLE Scan to connect to an ARU.',
                 ),
               ),
             ),

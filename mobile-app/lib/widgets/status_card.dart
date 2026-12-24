@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 class StatusCard extends StatelessWidget {
@@ -50,7 +50,11 @@ class StatusCard extends StatelessWidget {
 }
 
 class ConnectionBadge extends StatelessWidget {
-  const ConnectionBadge({super.key, required this.label, required this.isActive});
+  const ConnectionBadge({
+    super.key,
+    required this.label,
+    required this.isActive,
+  });
 
   final String label;
   final bool isActive;

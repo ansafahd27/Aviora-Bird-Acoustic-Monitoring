@@ -32,6 +32,19 @@
 	<string>This app uses Bluetooth to configure and monitor bird recording units in the field.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Location access is required to discover nearby Bluetooth recording devices.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>192.168.4.1</key>
+			<dict>
+				<key>NSIncludesSubdomains</key>
+				<true/>
+				<key>NSTemporaryExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
+		</dict>
+	</dict>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
