@@ -3,6 +3,7 @@
 #include "power_rtc.h"
 #include "ble_service.h"
 #include "identity_manager.h"
+#include <esp_dsp.h>
 
 I2SClass i2s;
 bool audioHardwareFault = false;
@@ -10,36 +11,35 @@ static volatile bool sAudioPlaying = false;
 static volatile bool sAudioRecording = false;
 static volatile bool sStopRequested = false;
 
-// Two second-order Butterworth sections: a high-pass followed by a low-pass.
-struct Biquad {
-  float b0, b1, b2, a1, a2, z1, z2;
-  float process(float x) {
-    float y = b0 * x + z1;
-    z1 = b1 * x - a1 * y + z2;
-    z2 = b2 * x - a2 * y;
-    return y;
+// Butterworth Q factor (1 / sqrt(2)) for maximally flat passband.
+static constexpr float BUTTERWORTH_Q = 0.70710678f;
+
+// Two cascaded 2nd-order Butterworth sections using ESP-DSP: HPF followed by LPF.
+struct EspDspBandPass {
+  float hpfCoeffs[5];
+  float lpfCoeffs[5];
+  float hpfDelay[2];
+  float lpfDelay[2];
+
+  bool init(float highPassHz, float lowPassHz, float sampleRate) {
+    if (sampleRate <= 0.0f) return false;
+    const float fHpf = highPassHz / sampleRate;
+    const float fLpf = lowPassHz / sampleRate;
+    if (fHpf <= 0.0f || fLpf >= 0.5f || fHpf >= fLpf) return false;
+
+    hpfDelay[0] = hpfDelay[1] = 0.0f;
+    lpfDelay[0] = lpfDelay[1] = 0.0f;
+
+    if (dsps_biquad_gen_hpf_f32(hpfCoeffs, fHpf, BUTTERWORTH_Q) != ESP_OK) return false;
+    if (dsps_biquad_gen_lpf_f32(lpfCoeffs, fLpf, BUTTERWORTH_Q) != ESP_OK) return false;
+    return true;
+  }
+
+  void process(float *samples, int len) {
+    dsps_biquad_f32(samples, samples, len, hpfCoeffs, hpfDelay);
+    dsps_biquad_f32(samples, samples, len, lpfCoeffs, lpfDelay);
   }
 };
-
-static bool makeBiquad(Biquad &q, bool highPass, float cutoff, float sampleRate) {
-  if (cutoff <= 0 || cutoff >= sampleRate * 0.5f) return false;
-  const float w = 2.0f * PI * cutoff / sampleRate;
-  const float c = cosf(w), alpha = sinf(w) * 0.70710678f;
-  const float a0 = 1.0f + alpha;
-  if (highPass) {
-    q.b0 = (1.0f + c) * 0.5f / a0;
-    q.b1 = -(1.0f + c) / a0;
-    q.b2 = q.b0;
-  } else {
-    q.b0 = (1.0f - c) * 0.5f / a0;
-    q.b1 = (1.0f - c) / a0;
-    q.b2 = q.b0;
-  }
-  q.a1 = -2.0f * c / a0;
-  q.a2 = (1.0f - alpha) / a0;
-  q.z1 = q.z2 = 0.0f;
-  return true;
-}
 
 bool isAudioPlaying() {
   return sAudioPlaying;
@@ -268,11 +268,11 @@ bool recordWAV(const String &path, uint16_t durationSec, int dutyNumber) {
   uint8_t blankHeader[44] = {0};
   f.write(blankHeader, 44);
   int32_t rawBuf[256];
+  float filtBuf[256];
   int16_t outBuf[256];
-  Biquad hpf{}, lpf{};
+  EspDspBandPass bpf{};
   const bool filterOn = config.filterEnabled &&
-      makeBiquad(hpf, true, config.filterHighPassHz, (float)sRate) &&
-      makeBiquad(lpf, false, config.filterLowPassHz, (float)sRate);
+      bpf.init((float)config.filterHighPassHz, (float)config.filterLowPassHz, (float)sRate);
   const float filterGain = (float)config.filterGain;
   uint32_t dataBytes = 0;
   unsigned long endMillis = millis() + (unsigned long)durationSec * 1000UL;
@@ -287,10 +287,18 @@ bool recordWAV(const String &path, uint16_t durationSec, int dutyNumber) {
 
     size_t bytesRead = i2s.readBytes((char*)rawBuf, sizeof(rawBuf));
     size_t samples = bytesRead / 4;
-    for (size_t i = 0; i < samples; i++) {
-      float sample = (float)(rawBuf[i] >> 14);
-      if (filterOn) sample = lpf.process(hpf.process(sample)) * filterGain;
-      outBuf[i] = (int16_t)constrain(sample, -32768.0f, 32767.0f);
+    if (filterOn) {
+      for (size_t i = 0; i < samples; i++) {
+        filtBuf[i] = (float)(rawBuf[i] >> 14);
+      }
+      bpf.process(filtBuf, (int)samples);
+      for (size_t i = 0; i < samples; i++) {
+        outBuf[i] = (int16_t)constrain(filtBuf[i] * filterGain, -32768.0f, 32767.0f);
+      }
+    } else {
+      for (size_t i = 0; i < samples; i++) {
+        outBuf[i] = (int16_t)constrain((float)(rawBuf[i] >> 14), -32768.0f, 32767.0f);
+      }
     }
     f.write((const uint8_t*)outBuf, samples * 2);
     dataBytes += samples * 2;

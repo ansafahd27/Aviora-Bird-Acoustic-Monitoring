@@ -32,7 +32,7 @@ bool loraInit() {
   LoRa.setPins(LORA_CS, LORA_RST, LORA_DIO0); LoRa.setSPI(loraSPI);
   if (!LoRa.begin(433E6)) return false;
   LoRa.setSyncWord(IdentityManager::getSyncWord()); LoRa.setTxPower(17); LoRa.setSpreadingFactor(9);
-  LoRa.setSignalBandwidth(125E3); LoRa.setCodingRate4(5); LoRa.enableCrc(); LoRa.receive();
+  LoRa.setSignalBandwidth(125E3); LoRa.setCodingRate4(8); LoRa.enableCrc(); LoRa.receive();
   return true;
 }
 
