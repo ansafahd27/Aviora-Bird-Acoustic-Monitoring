@@ -1,11 +1,8 @@
-/// App-wide configuration. Set [useMockBle] to false for real Bluetooth hardware.
+/// App-wide configuration. Set [useMockBle] to true when developing UI
+/// without physical ARU hardware.
 class AppConfig {
-  /// Set to false to use real hardware Bluetooth Low Energy (flutter_blue_plus)
-  static const useMockBle = false;
+  static const useMockBle = true;
 
-  /// Base URL for the backend API.
-  static const apiBaseUrl = String.fromEnvironment(
-    'AVIORA_API_BASE_URL',
-    defaultValue: 'https://angular-replica-charm.ngrok-free.dev',
-  );
+  /// Base URL for the backend API — update when your backend team provides it.
+  static const apiBaseUrl = 'https://api.example.com/v1';
 }
